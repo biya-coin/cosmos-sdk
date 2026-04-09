@@ -19,13 +19,14 @@ import (
 	"github.com/cometbft/cometbft/v2/abci/server"
 	cmtcmd "github.com/cometbft/cometbft/v2/cmd/cometbft/commands"
 	cmtcfg "github.com/cometbft/cometbft/v2/config"
+	cmtcrypto "github.com/cometbft/cometbft/v2/crypto"
+	"github.com/cometbft/cometbft/v2/crypto/bls12381"
 	cmtjson "github.com/cometbft/cometbft/v2/libs/json"
 	"github.com/cometbft/cometbft/v2/node"
-	"github.com/cometbft/cometbft/v2/p2p"
+	cmtnode "github.com/cometbft/cometbft/v2/node"
 	pvm "github.com/cometbft/cometbft/v2/privval"
 	"github.com/cometbft/cometbft/v2/proxy"
 	rpchttp "github.com/cometbft/cometbft/v2/rpc/client/http"
-	"github.com/cometbft/cometbft/v2/rpc/client/local"
 	sm "github.com/cometbft/cometbft/v2/state"
 	"github.com/cometbft/cometbft/v2/store"
 	cmttypes "github.com/cometbft/cometbft/v2/types"
@@ -51,6 +52,9 @@ import (
 	"github.com/cosmos/cosmos-sdk/types/mempool"
 	"github.com/cosmos/cosmos-sdk/version"
 	genutiltypes "github.com/cosmos/cosmos-sdk/x/genutil/types"
+
+	supernovanode "github.com/meterio/supernova/node"
+	supranovatypes "github.com/meterio/supernova/types"
 )
 
 // CometBFT full-node start flags
@@ -324,25 +328,15 @@ func startInProcess(svrCtx *Context, svrCfg serverconfig.Config, clientCtx clien
 		svrCtx.Logger.Info("starting node in gRPC only mode; CometBFT is disabled")
 		svrCfg.GRPC.Enable = true
 	} else {
-		svrCtx.Logger.Info("starting node with ABCI CometBFT in-process")
+		svrCtx.Logger.Info("starting node with ABCI BiyaBFT in-process")
 		tmNode, cleanupFn, err := startCmtNode(ctx, cmtCfg, app, svrCtx)
 		if err != nil {
 			return err
 		}
 		defer cleanupFn()
 
-		// Add the tx service to the gRPC router. We only need to register this
-		// service if API or gRPC is enabled, and avoid doing so in the general
-		// case, because it spawns a new local CometBFT RPC client.
-		if svrCfg.API.Enable || svrCfg.GRPC.Enable {
-			// Re-assign for making the client available below do not use := to avoid
-			// shadowing the clientCtx variable.
-			clientCtx = clientCtx.WithClient(local.New(tmNode))
-
-			app.RegisterTxService(clientCtx)
-			app.RegisterTendermintService(clientCtx)
-			app.RegisterNodeService(clientCtx, svrCfg)
-		}
+		// BiyaBFT has its own API server; skip local.New(tmNode) gRPC client binding.
+		_ = tmNode
 	}
 
 	grpcSrv, clientCtx, err := startGrpcServer(ctx, g, svrCfg.GRPC, clientCtx, svrCtx, app)
@@ -366,26 +360,28 @@ func startInProcess(svrCtx *Context, svrCfg serverconfig.Config, clientCtx clien
 	return g.Wait()
 }
 
-// TODO: Move nodeKey into being created within the function.
+// startCmtNode starts the BiyaBFT (supernova) consensus node in-process.
 func startCmtNode(
 	ctx context.Context,
 	cfg *cmtcfg.Config,
 	app types.Application,
 	svrCtx *Context,
-) (tmNode *node.Node, cleanupFn func(), err error) {
-	nodeKey, err := p2p.LoadOrGenNodeKey(cfg.NodeKeyFile())
+) (tmNode *supernovanode.Node, cleanupFn func(), err error) {
+	nodeKey, err := supranovatypes.LoadOrGenNodeKey(cfg.NodeKeyFile())
 	if err != nil {
 		return nil, cleanupFn, fmt.Errorf("failed to load or generate node key: %w", err)
 	}
 
-	// CometBFT uses the ed25519 key generator as default if the given generator function is nil.
-	pv, err := pvm.LoadOrGenFilePV(cfg.PrivValidatorKeyFile(), cfg.PrivValidatorStateFile(), nil)
+	// Use BLS12-381 key generator — BiyaBFT requires 32-byte BLS secret keys.
+	// Wrap in a closure to satisfy the func() (crypto.PrivKey, error) signature.
+	blsKeyGen := func() (cmtcrypto.PrivKey, error) { return bls12381.GenPrivKey() }
+	pv, err := pvm.LoadOrGenFilePV(cfg.PrivValidatorKeyFile(), cfg.PrivValidatorStateFile(), blsKeyGen)
 	if err != nil {
 		return nil, cleanupFn, fmt.Errorf("failed to load or generate priv_validator: %w", err)
 	}
 
 	cmtApp := NewCometABCIWrapper(app)
-	tmNode, err = node.NewNode(
+	tmNode, err = supernovanode.NewNode(
 		ctx,
 		cfg,
 		pv,
@@ -393,15 +389,15 @@ func startCmtNode(
 		proxy.NewLocalClientCreator(cmtApp),
 		getGenDocProvider(cfg),
 		cmtcfg.DefaultDBProvider,
-		node.DefaultMetricsProvider(cfg.Instrumentation),
+		cmtnode.DefaultMetricsProvider(cfg.Instrumentation),
 		servercmtlog.CometLoggerWrapper{Logger: svrCtx.Logger},
 	)
 	if err != nil {
-		return tmNode, cleanupFn, fmt.Errorf("failed to create new comet node: %w", err)
+		return tmNode, cleanupFn, fmt.Errorf("failed to create new BiyaBFT node: %w", err)
 	}
 
 	if err := tmNode.Start(); err != nil {
-		return tmNode, cleanupFn, fmt.Errorf("failed to start comet node: %w", err)
+		return tmNode, cleanupFn, fmt.Errorf("failed to start BiyaBFT node: %w", err)
 	}
 
 	cleanupFn = func() {

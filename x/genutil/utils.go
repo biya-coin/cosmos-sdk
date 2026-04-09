@@ -9,7 +9,8 @@ import (
 	"time"
 
 	cfg "github.com/cometbft/cometbft/v2/config"
-	tmed25519 "github.com/cometbft/cometbft/v2/crypto/ed25519"
+	cmtcrypto "github.com/cometbft/cometbft/v2/crypto"
+	"github.com/cometbft/cometbft/v2/crypto/bls12381"
 	"github.com/cometbft/cometbft/v2/p2p"
 	"github.com/cometbft/cometbft/v2/privval"
 	cmttypes "github.com/cometbft/cometbft/v2/types"
@@ -75,13 +76,16 @@ func InitializeNodeValidatorFilesFromMnemonic(config *cfg.Config, mnemonic strin
 	var filePV *privval.FilePV
 
 	if len(mnemonic) == 0 {
-		// CometBFT uses the ed25519 key generator as default if the given generator function is nil.
-		filePV, err = privval.LoadOrGenFilePV(pvKeyFile, pvStateFile, nil)
+		blsKeyGen := func() (cmtcrypto.PrivKey, error) { return bls12381.GenPrivKey() }
+		filePV, err = privval.LoadOrGenFilePV(pvKeyFile, pvStateFile, blsKeyGen)
 		if err != nil {
 			return "", nil, err
 		}
 	} else {
-		privKey := tmed25519.GenPrivKeyFromSecret([]byte(mnemonic))
+		privKey, err := bls12381.GenPrivKeyFromSecret([]byte(mnemonic))
+		if err != nil {
+			return "", nil, err
+		}
 		filePV = privval.NewFilePV(privKey, pvKeyFile, pvStateFile)
 		filePV.Save()
 	}

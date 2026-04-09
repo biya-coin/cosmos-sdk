@@ -128,12 +128,17 @@ func (app *BaseApp) InitChain(req *abci.InitChainRequest) (*abci.InitChainRespon
 		}
 	}
 
-	// NOTE: We don't commit, but FinalizeBlock for block InitialHeight starts from
-	// this FinalizeBlockState.
+	// FORCE COMMIT INITIAL STATE FOR BIYABFT
+	// Because BiyaBFT calls ProcessProposal(2) before FinalizeBlock(1), the finalizeState
+	// gets overwritten. We must persist the genesis state to app.cms right now.
+	app.stateManager.GetState(execModeFinalize).MultiStore.Write()
+	app.cms.Commit()
+	app.stateManager.ClearState(execModeFinalize)
+
 	return &abci.InitChainResponse{
 		ConsensusParams: res.ConsensusParams,
 		Validators:      res.Validators,
-		AppHash:         app.LastCommitID().Hash,
+		AppHash:         app.cms.LastCommitID().Hash,
 	}, nil
 }
 
@@ -1156,10 +1161,11 @@ func (app *BaseApp) FilterPeerByID(info string) *abci.QueryResponse {
 // access any state changes made in InitChain.
 func (app *BaseApp) getContextForProposal(ctx sdk.Context, height int64) sdk.Context {
 	if height == app.initialHeight {
-		ctx, _ = app.stateManager.GetState(execModeFinalize).Context().CacheContext()
-
-		// clear all context data set during InitChain to avoid inconsistent behavior
-		ctx = ctx.WithBlockHeader(cmtproto.Header{}).WithHeaderInfo(coreheader.Info{})
+		if finalizeState := app.stateManager.GetState(execModeFinalize); finalizeState != nil {
+			ctx, _ = finalizeState.Context().CacheContext()
+			// clear all context data set during InitChain to avoid inconsistent behavior
+			ctx = ctx.WithBlockHeader(cmtproto.Header{}).WithHeaderInfo(coreheader.Info{})
+		}
 		return ctx
 	}
 

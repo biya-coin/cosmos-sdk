@@ -3,8 +3,6 @@ package server
 import (
 	"bufio"
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -53,6 +51,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/version"
 	genutiltypes "github.com/cosmos/cosmos-sdk/x/genutil/types"
 
+	bftgenesis "github.com/meterio/supernova/genesis"
 	supernovanode "github.com/meterio/supernova/node"
 	supranovatypes "github.com/meterio/supernova/types"
 )
@@ -158,8 +157,10 @@ func StartCmdWithOptions(appCreator types.AppCreator, defaultNodeHome string, op
 	cmd := &cobra.Command{
 		Use:   "start",
 		Short: "Run the full node",
-		Long: `Run the full node application with CometBFT in or out of process. By
-default, the application will run with CometBFT in process.
+		Long: `Run the full node application with BiyaBFT (Supernova) consensus in or out of process. By
+default, the application runs with BiyaBFT in-process and ABCI (BaseApp) in the same process.
+
+Use --with-comet=false to run only the ABCI app (e.g. socket/grpc for an external consensus process).
 
 Pruning options can be provided via the '--pruning' flag or alternatively with '--pruning-keep-recent', and
 'pruning-interval' together.
@@ -181,7 +182,7 @@ For profiling and benchmarking purposes, CPU profiling can be enabled via the '-
 which accepts a path for the resulting pprof file.
 
 The node may be started in a 'query only' mode where only the gRPC and JSON HTTP
-API services are enabled via the 'grpc-only' flag. In this mode, CometBFT is
+API services are enabled via the 'grpc-only' flag. In this mode, consensus is
 bypassed and can be used when legacy queries are needed after an on-chain upgrade
 is performed. Note, when enabled, gRPC will also be automatically enabled.
 `,
@@ -381,13 +382,14 @@ func startCmtNode(
 	}
 
 	cmtApp := NewCometABCIWrapper(app)
+	// Same genesis loading as standalone `supernova start` (Cosmos AppGenesis + gen_txs validators).
 	tmNode, err = supernovanode.NewNode(
 		ctx,
 		cfg,
 		pv,
 		nodeKey,
 		proxy.NewLocalClientCreator(cmtApp),
-		getGenDocProvider(cfg),
+		bftgenesis.AppGenesisDocProvider(cfg),
 		cmtcfg.DefaultDBProvider,
 		cmtnode.DefaultMetricsProvider(cfg.Instrumentation),
 		servercmtlog.CometLoggerWrapper{Logger: svrCtx.Logger},
@@ -419,41 +421,6 @@ func getAndValidateConfig(svrCtx *Context) (serverconfig.Config, error) {
 		return config, err
 	}
 	return config, nil
-}
-
-// getGenDocProvider returns a function which returns the genesis doc from the genesis file.
-func getGenDocProvider(cfg *cmtcfg.Config) func() (node.ChecksummedGenesisDoc, error) {
-	return func() (node.ChecksummedGenesisDoc, error) {
-		defaultGenesisDoc := node.ChecksummedGenesisDoc{
-			Sha256Checksum: []byte{},
-		}
-
-		appGenesis, err := genutiltypes.AppGenesisFromFile(cfg.GenesisFile())
-		if err != nil {
-			return defaultGenesisDoc, err
-		}
-
-		gen, err := appGenesis.ToGenesisDoc()
-		if err != nil {
-			return defaultGenesisDoc, err
-		}
-
-		genbz, err := gen.AppState.MarshalJSON()
-		if err != nil {
-			return defaultGenesisDoc, err
-		}
-
-		bz, err := json.Marshal(genbz)
-		if err != nil {
-			return defaultGenesisDoc, err
-		}
-		sum := sha256.Sum256(bz)
-
-		return node.ChecksummedGenesisDoc{
-			GenesisDoc:     gen,
-			Sha256Checksum: sum[:],
-		}, nil
-	}
 }
 
 func setupTraceWriter(svrCtx *Context) (traceWriter io.WriteCloser, cleanup func(), err error) {
@@ -997,7 +964,7 @@ func testnetify(ctx *Context, testnetAppCreator types.AppCreator, db dbm.DB, tra
 
 // addStartNodeFlags should be added to any CLI commands that start the network.
 func addStartNodeFlags(cmd *cobra.Command, opts StartCmdOptions) {
-	cmd.Flags().Bool(flagWithComet, true, "Run abci app embedded in-process with CometBFT")
+	cmd.Flags().Bool(flagWithComet, true, "Run BaseApp and BiyaBFT (Supernova) consensus in one process (ABCI in-process)")
 	cmd.Flags().String(flagAddress, "tcp://127.0.0.1:26658", "Listen address")
 	cmd.Flags().String(flagTransport, "socket", "Transport protocol: socket, grpc")
 	cmd.Flags().String(flagTraceStore, "", "Enable KVStore tracing to an output file")

@@ -735,8 +735,8 @@ github.com/bgentry/speakeasy v0.2.0 h1:tgObeVOf8WAvtuAX6DhJ4xks4CFNwPDZiqzGqIHE5
 github.com/bgentry/speakeasy v0.2.0/go.mod h1:+zsyZBPWlz7T6j88CTgSN5bM796AkVf0kBD4zp0CCIs=
 github.com/bits-and-blooms/bitset v1.22.0 h1:Tquv9S8+SGaS3EhyA+up3FXzmkhxPGjQQCkcs2uw7w4=
 github.com/bits-and-blooms/bitset v1.22.0/go.mod h1:7hO7Gc7Pp1vODcmWvKMRA9BNmbv6a/7QIWpPxHddWR8=
-github.com/biya-coin/BiyaBFT v0.0.0-20260409061607-c224d1b81564 h1:R2rtvbGCI0LRksweeyahG9xnhY+Jn+NtY/c2riH7kF4=
-github.com/biya-coin/BiyaBFT v0.0.0-20260409061607-c224d1b81564/go.mod h1:a8tYEXrDWNSulJVcjIynz75VkEiXur7sWhv2GSSOr7s=
+github.com/biya-coin/BiyaBFT v0.0.11-0.20260409125607-9adcd5d49b53 h1:y2lTZkkorJjPaNdgOeDVKnWIWW7kXuv9xAJYM0bA5n4=
+github.com/biya-coin/BiyaBFT v0.0.11-0.20260409125607-9adcd5d49b53/go.mod h1:a8tYEXrDWNSulJVcjIynz75VkEiXur7sWhv2GSSOr7s=
 github.com/boombuler/barcode v1.0.0/go.mod h1:paBWMcWSl3LHKBqUq+rly7CNSldXjb2rDl3JlRe0mD8=
 github.com/boombuler/barcode v1.0.1/go.mod h1:paBWMcWSl3LHKBqUq+rly7CNSldXjb2rDl3JlRe0mD8=
 github.com/bradfitz/go-smtpd v0.0.0-20170404230938-deb6d6237625/go.mod h1:HYsPBTaaSFSlLx/70C2HPIMNZpVV8+vt/A+FMnYP11g=

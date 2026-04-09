@@ -120,16 +120,24 @@ func (oe *OptimisticExecution) Execute(req *abci.ProcessProposalRequest) {
 
 // AbortIfNeeded aborts the OE if the request hash is not the same as the one in
 // the running OE. Returns true if the OE was aborted.
-func (oe *OptimisticExecution) AbortIfNeeded(reqHash []byte) bool {
-	if oe == nil {
+func (oe *OptimisticExecution) AbortIfNeeded(req *abci.FinalizeBlockRequest) bool {
+	if oe == nil || req == nil {
 		return false
 	}
 
 	oe.mtx.Lock()
 	defer oe.mtx.Unlock()
 
-	if !bytes.Equal(oe.request.Hash, reqHash) {
-		oe.logger.Error("OE aborted due to hash mismatch", "oe_hash", hex.EncodeToString(oe.request.Hash), "req_hash", hex.EncodeToString(reqHash), "oe_height", oe.request.Height, "req_height", oe.request.Height)
+	if oe.request == nil {
+		return false
+	}
+
+	if !bytes.Equal(oe.request.Hash, req.Hash) {
+		oe.logger.Error("OE aborted due to hash mismatch",
+			"oe_hash", hex.EncodeToString(oe.request.Hash),
+			"req_hash", hex.EncodeToString(req.Hash),
+			"oe_height", oe.request.Height,
+			"req_height", req.Height)
 		oe.cancelFunc()
 		return true
 	} else if oe.abortRate > 0 && rand.Intn(100) < oe.abortRate {

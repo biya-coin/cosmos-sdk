@@ -49,7 +49,7 @@ require (
 	github.com/manifoldco/promptui v0.9.0
 	github.com/mattn/go-isatty v0.0.20
 	github.com/mdp/qrterminal/v3 v3.2.1
-	github.com/meterio/supernova v0.0.0-00010101000000-000000000000
+	github.com/meterio/supernova v0.0.11-0.20260409125607-9adcd5d49b53
 	github.com/prometheus/client_golang v1.22.0
 	github.com/prometheus/common v0.64.0
 	github.com/rs/zerolog v1.34.0
@@ -367,8 +367,8 @@ replace (
 	// Fix upstream GHSA-h395-qcrw-5vmq and GHSA-3vp4-m3rf-835h vulnerabilities.
 	// TODO Remove it: https://github.com/cosmos/cosmos-sdk/issues/10409
 	github.com/gin-gonic/gin => github.com/gin-gonic/gin v1.9.1
-	// use local BiyaBFT (supernova) instead of remote
-	github.com/meterio/supernova => github.com/biya-coin/BiyaBFT v0.0.0-20260409061607-c224d1b81564
+	// BiyaBFT fork https://github.com/biya-coin/BiyaBFT — release tag v0.0.1.biya is not valid Go semver; pinned as pseudo-version of commit 9adcd5d
+	github.com/meterio/supernova => github.com/biya-coin/BiyaBFT v0.0.11-0.20260409125607-9adcd5d49b53
 	// replace broken goleveldb
 	github.com/syndtr/goleveldb => github.com/syndtr/goleveldb v1.0.1-0.20210819022825-2ae1ddf74ef7
 )

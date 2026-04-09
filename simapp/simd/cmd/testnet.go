@@ -10,6 +10,7 @@ import (
 	"time"
 
 	cmtconfig "github.com/cometbft/cometbft/v2/config"
+	cmttypes "github.com/cometbft/cometbft/v2/types"
 	cmttime "github.com/cometbft/cometbft/v2/types/time"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -442,6 +443,15 @@ func initGenFiles(
 	}
 
 	appGenesis := genutiltypes.NewAppGenesisWithVersion(chainID, appGenStateJSON)
+	// BiyaBFT / Comet testnet uses BLS12-381 consensus keys (see x/genutil InitializeNodeValidatorFiles).
+	// Default consensus only allows ed25519; extend so MsgCreateValidator in genesis is accepted.
+	cp := cmttypes.DefaultConsensusParams()
+	cp.Validator.PubKeyTypes = []string{
+		cmttypes.ABCIPubKeyTypeEd25519,
+		cmttypes.ABCIPubKeyTypeBls12381,
+	}
+	appGenesis.Consensus.Params = cp
+
 	// generate empty genesis files for each validator and save
 	for i := 0; i < numValidators; i++ {
 		if err := appGenesis.SaveAs(genFiles[i]); err != nil {
@@ -509,8 +519,14 @@ func collectGenFiles(
 
 		genFile := nodeConfig.GenesisFile()
 
-		// overwrite each validator's genesis file to have a canonical genesis time
-		if err := genutil.ExportGenesisFileWithTime(genFile, chainID, nil, appState, genTime); err != nil {
+		// ExportGenesisFileWithTime 会新建 AppGenesis 且不带 Consensus.Params，导致退回仅 ed25519。
+		// 保留 initGenFiles 中写入的 params（含 bls12_381 等）。
+		finalGenesis := genutiltypes.NewAppGenesisWithVersion(chainID, appState)
+		finalGenesis.GenesisTime = genTime
+		if appGenesis.Consensus != nil && appGenesis.Consensus.Params != nil {
+			finalGenesis.Consensus.Params = appGenesis.Consensus.Params
+		}
+		if err := genutil.ExportGenesisFile(finalGenesis, genFile); err != nil {
 			return err
 		}
 	}

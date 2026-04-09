@@ -28,6 +28,8 @@ import (
 	"github.com/cosmos/cosmos-sdk/types/query"
 	"github.com/cosmos/cosmos-sdk/version"
 	auth "github.com/cosmos/cosmos-sdk/x/auth/client/cli"
+
+	bftgenesis "github.com/meterio/supernova/genesis"
 )
 
 // StatusCommand returns the command to return the status of the network.
@@ -387,7 +389,7 @@ func BootstrapStateCmd(appCreator types.AppCreator) *cobra.Command {
 			if height < 0 {
 				return fmt.Errorf("height must be non-negative, got %d", height)
 			}
-			return node.BootstrapState(cmd.Context(), cfg, cmtcfg.DefaultDBProvider, getGenDocProvider(cfg), uint64(height), nil)
+			return node.BootstrapState(cmd.Context(), cfg, cmtcfg.DefaultDBProvider, bftgenesis.AppGenesisDocProvider(cfg), uint64(height), nil)
 		},
 	}
 
